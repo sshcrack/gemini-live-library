@@ -1,8 +1,10 @@
 package me.sshcrack.gemini_live_lib;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentContextUpdate;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentSetup;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentToolResponse;
 import me.sshcrack.gemini_live_lib.gson.ClientMessages;
@@ -150,115 +152,253 @@ public abstract class GeminiLiveClient extends WebSocketClient {
         if (!setupComplete)
             return;
 
-        if (outer.has("usageMetadata")) {
+        if (outer.has("usageMetadata") && outer.get("usageMetadata").isJsonObject()) {
             onUsageMetadata(outer.getAsJsonObject("usageMetadata"));
         }
 
-        if (outer.has("toolCall")) {
+        if (outer.has("voiceActivity") && outer.get("voiceActivity").isJsonObject()) {
+            onVoiceActivity(outer.getAsJsonObject("voiceActivity"));
+        }
+
+        if (outer.has("goAway") && outer.get("goAway").isJsonObject()) {
+            var goAway = outer.getAsJsonObject("goAway");
+            onGoAway(stringOrNull(goAway, "timeLeft"));
+        }
+
+        if (outer.has("toolCallCancellation") && outer.get("toolCallCancellation").isJsonObject()) {
+            var cancellation = outer.getAsJsonObject("toolCallCancellation");
+            var ids = new ArrayList<String>();
+            if (cancellation.has("ids") && cancellation.get("ids").isJsonArray()) {
+                for (JsonElement id : cancellation.getAsJsonArray("ids")) {
+                    if (id.isJsonPrimitive()) ids.add(id.getAsString());
+                }
+            }
+            onToolCallCancellation(Collections.unmodifiableList(ids));
+        }
+
+        if (outer.has("toolCall") && outer.get("toolCall").isJsonObject()) {
             var obj = outer.getAsJsonObject("toolCall");
-            if (!obj.has("functionCalls") || !obj.get("functionCalls").isJsonArray())
-                return;
-
-            var functionCalls = obj.getAsJsonArray("functionCalls");
-            for (JsonElement fnCall : functionCalls) {
-                if (!fnCall.isJsonObject())
-                    continue;
-
-                var objFnCall = fnCall.getAsJsonObject();
-                if (!objFnCall.has("name") || !objFnCall.get("name").isJsonPrimitive())
-                    continue;
-
-                var name = objFnCall.get("name").getAsString();
-                JsonObject args = null;
-                if (objFnCall.has("args")) {
-                    args = objFnCall.getAsJsonObject("args");
-                }
-
-                var output = onFunctionCall(name, args);
-                if (output == null) {
-                    System.err.println("Function call " + name + " returned null output, using empty object instead.");
-                    output = new JsonObject();
-                    output.addProperty("error", "Function call returned null output");
-                }
-
-                var id = objFnCall.has("id") ? objFnCall.get("id").getAsString() : "";
-                var res = new BidiGenerateContentToolResponse();
-                res.functionResponses.add(new BidiGenerateContentToolResponse.FunctionResponse(
-                        id,
-                        name,
-                        output
-                ));
-
-                send(ClientMessages.response(res));
+            if (obj.has("functionCalls") && obj.get("functionCalls").isJsonArray()) {
+                handleFunctionCalls(obj.getAsJsonArray("functionCalls"));
             }
         }
 
-        if (outer.has("sessionResumptionUpdate")) {
-            var obj = outer.get("sessionResumptionUpdate").getAsJsonObject();
-            if (!obj.has("newHandle") || !obj.get("newHandle").isJsonPrimitive())
-                return;
+        if (outer.has("sessionResumptionUpdate") && outer.get("sessionResumptionUpdate").isJsonObject()) {
+            var obj = outer.getAsJsonObject("sessionResumptionUpdate");
+            if (obj.has("newHandle") && obj.get("newHandle").isJsonPrimitive() && obj.has("resumable")) {
+                onSessionResumptionUpdate(obj.get("newHandle").getAsString(), obj.get("resumable").getAsBoolean());
+            }
+        }
 
-            if (!obj.has("resumable"))
-                return;
-            var handle = obj.get("newHandle").getAsString();
+        if (outer.has("serverContent") && outer.get("serverContent").isJsonObject()) {
+            handleServerContent(outer, outer.getAsJsonObject("serverContent"));
+        }
+    }
 
-            onSessionResumptionUpdate(handle, obj.get("resumable").getAsBoolean());
+    private void handleFunctionCalls(JsonArray functionCalls) {
+        for (JsonElement fnCall : functionCalls) {
+            if (!fnCall.isJsonObject())
+                continue;
+
+            var objFnCall = fnCall.getAsJsonObject();
+            if (!objFnCall.has("name") || !objFnCall.get("name").isJsonPrimitive())
+                continue;
+
+            var name = objFnCall.get("name").getAsString();
+            JsonObject args = null;
+            if (objFnCall.has("args") && objFnCall.get("args").isJsonObject()) {
+                args = objFnCall.getAsJsonObject("args");
+            }
+
+            var output = onFunctionCall(name, args);
+            if (output == null) {
+                System.err.println("Function call " + name + " returned null output, using empty object instead.");
+                output = new JsonObject();
+                output.addProperty("error", "Function call returned null output");
+            }
+
+            var scheduling = getFunctionResponseScheduling(name, output);
+            if (scheduling != null && !output.has("scheduling")) {
+                scheduling.applyTo(output);
+            }
+
+            var id = objFnCall.has("id") && objFnCall.get("id").isJsonPrimitive() ? objFnCall.get("id").getAsString() : "";
+            var res = new BidiGenerateContentToolResponse();
+            res.functionResponses.add(new BidiGenerateContentToolResponse.FunctionResponse(
+                    id,
+                    name,
+                    output
+            ));
+
+            send(ClientMessages.response(res));
+        }
+    }
+
+    private void handleServerContent(JsonObject outer, JsonObject obj) {
+        boolean known = false;
+        if (obj.has("outputTranscription") && obj.get("outputTranscription").isJsonObject()) {
+            known = true;
+            var text = stringOrNull(obj.getAsJsonObject("outputTranscription"), "text");
+            if (text != null) onOutputTranscription(text);
+        }
+
+        if (obj.has("inputTranscription") && obj.get("inputTranscription").isJsonObject()) {
+            known = true;
+            var text = stringOrNull(obj.getAsJsonObject("inputTranscription"), "text");
+            if (text != null) onInputTranscription(text);
+        }
+
+        if (obj.has("interimInputTranscription") && obj.get("interimInputTranscription").isJsonObject()) {
+            known = true;
+            var text = stringOrNull(obj.getAsJsonObject("interimInputTranscription"), "text");
+            if (text != null) onInterimInputTranscription(text);
+        }
+
+        if (obj.has("modelTurn") && obj.get("modelTurn").isJsonObject()) {
+            known = true;
+            var modelTurn = obj.getAsJsonObject("modelTurn");
+            if (modelTurn.has("parts") && modelTurn.get("parts").isJsonArray()) {
+                for (var part : modelTurn.getAsJsonArray("parts")) {
+                    if (part.isJsonObject()) handlePart(part.getAsJsonObject());
+                }
+            }
+        }
+
+        known |= obj.has("interrupted") || obj.has("generationComplete") || obj.has("turnComplete");
+        if (isTrue(obj, "interrupted")) onInterrupted();
+        if (isTrue(obj, "generationComplete")) onGenerationComplete();
+        if (isTrue(obj, "turnComplete")) onTurnComplete();
+        // Sent with turnComplete; on thinking models IDLE (not turnComplete) marks the end of the interaction.
+        var interactionStatus = stringOrNull(obj, "interactionStatus");
+        if (interactionStatus != null) {
+            known = true;
+            onInteractionStatus(interactionStatus);
+        }
+        if (!known) {
+            onUnknownMessage(outer);
+        }
+    }
+
+    private void handlePart(JsonObject pObj) {
+        boolean thought = isTrue(pObj, "thought");
+        if (pObj.has("text") && pObj.get("text").isJsonPrimitive()) {
+            var text = pObj.get("text").getAsString();
+            if (thought) onThoughtText(text);
+            else onGeneratedText(text);
+        }
+
+        if (thought || !pObj.has("inlineData") || !pObj.get("inlineData").isJsonObject())
+            return;
+
+        var inlineData = pObj.getAsJsonObject("inlineData");
+        if (!inlineData.has("data") || !inlineData.get("data").isJsonPrimitive())
+            return;
+
+        var mimeType = stringOrNull(inlineData, "mimeType");
+        if (mimeType == null || !mimeType.contains("audio/pcm")) {
+            System.err.println("Invalid mime type: " + mimeType);
             return;
         }
-        if (outer.has("serverContent") && outer.get("serverContent").isJsonObject()) {
-            var obj = outer.getAsJsonObject("serverContent");
-            if (obj.has("outputTranscription")) {
-                onOutputTranscription(obj.get("outputTranscription").getAsJsonObject().get("text").getAsString());
-            }
 
-            if (obj.has("inputTranscription")) {
-                onInputTranscription(obj.get("inputTranscription").getAsJsonObject().get("text").getAsString());
-            }
+        var data = Base64.getDecoder().decode(inlineData.get("data").getAsString());
+        onGeneratedAudio(data, parseSampleRate(mimeType));
+    }
 
-            if (obj.has("modelTurn")) {
-                var modelTurn = obj.getAsJsonObject("modelTurn");
-                if (modelTurn.has("parts")) {
-                    var parts = modelTurn.getAsJsonArray("parts");
-                    for (var part : parts) {
-                        if (!part.isJsonObject())
-                            continue;
-
-                        var pObj = part.getAsJsonObject();
-                        if (pObj.has("text") && pObj.get("text").isJsonPrimitive()) {
-                            var text = pObj.get("text").getAsString();
-                            onGeneratedText(text);
-                        }
-
-                        if (!pObj.has("inlineData") || !pObj.get("inlineData").isJsonObject())
-                            continue;
-
-                        var inlineData = pObj.getAsJsonObject("inlineData");
-                        if (!inlineData.has("data") || !inlineData.get("data").isJsonPrimitive())
-                            continue;
-
-                        var mimeType = inlineData.get("mimeType").getAsString();
-                        if (!mimeType.contains("audio/pcm")) {
-                            System.err.println("Invalid mime type: " + inlineData.get("mimeType").getAsString());
-                            continue;
-                        }
-
-                        var sampleRateStr = mimeType.split("rate=")[1];
-                        var sampleRate = Integer.parseInt(sampleRateStr);
-
-                        var data = Base64.getDecoder().decode(inlineData.get("data").getAsString());
-                        onGeneratedAudio(data, sampleRate);
-                    }
-                }
-            }
-
-            if (obj.has("interrupted") && obj.get("interrupted").getAsBoolean()) onInterrupted();
-            if (obj.has("generationComplete") && obj.get("generationComplete").getAsBoolean()) onGenerationComplete();
-            if (obj.has("turnComplete") && obj.get("turnComplete").getAsBoolean()) onTurnComplete();
-            if (!obj.has("modelTurn") && !obj.has("outputTranscription") && !obj.has("inputTranscription")
-                    && !obj.has("interrupted") && !obj.has("generationComplete") && !obj.has("turnComplete")) {
-                onUnknownMessage(outer);
-            }
+    /** Output audio is 24 kHz unless the mime type says otherwise. */
+    static int parseSampleRate(String mimeType) {
+        int index = mimeType.indexOf("rate=");
+        if (index < 0) return 24_000;
+        var rest = mimeType.substring(index + "rate=".length());
+        int end = 0;
+        while (end < rest.length() && Character.isDigit(rest.charAt(end))) end++;
+        try {
+            return end == 0 ? 24_000 : Integer.parseInt(rest.substring(0, end));
+        } catch (NumberFormatException e) {
+            return 24_000;
         }
+    }
+
+    @Nullable
+    private static String stringOrNull(JsonObject obj, String key) {
+        return obj.has(key) && obj.get(key).isJsonPrimitive() ? obj.get(key).getAsString() : null;
+    }
+
+    private static boolean isTrue(JsonObject obj, String key) {
+        return obj.has(key) && obj.get(key).isJsonPrimitive() && obj.get(key).getAsBoolean();
+    }
+
+    /**
+     * Scheduling attached to the response of a {@code NON_BLOCKING} function call; written as
+     * {@code response.scheduling} unless {@code output} already contains that key.
+     *
+     * @param name   the called function
+     * @param output the value returned by {@link #onFunctionCall(String, JsonObject)}
+     * @return the scheduling, or {@code null} (the default) to send none
+     */
+    @Nullable
+    public BidiGenerateContentToolResponse.Scheduling getFunctionResponseScheduling(String name, JsonObject output) {
+        return null;
+    }
+
+    /**
+     * Sends a mid-session system-instruction and/or tool update (Gemini 4 Live only).
+     *
+     * @param update the fields to replace
+     */
+    public void sendContextUpdate(BidiGenerateContentContextUpdate update) {
+        send(ClientMessages.contextUpdate(update));
+    }
+
+    /**
+     * Called with {@code serverContent.interactionStatus}, for example {@code IN_PROGRESS} or {@code IDLE}.
+     * With Gemini 4 Live thinking levels above {@code MINIMAL}, {@code turnComplete} only ends an utterance;
+     * {@code IDLE} marks the end of the interaction. Called after {@link #onTurnComplete()} for the same message.
+     *
+     * @param status the raw status value
+     */
+    public void onInteractionStatus(String status) {
+    }
+
+    /**
+     * Called when the server cancels pending function calls, for example after an interruption.
+     *
+     * @param ids the ids of the cancelled calls
+     */
+    public void onToolCallCancellation(List<String> ids) {
+    }
+
+    /**
+     * Called with the server's voice activity signal ({@code type} is {@code ACTIVITY_START} or
+     * {@code ACTIVITY_END}).
+     *
+     * @param voiceActivity the raw {@code voiceActivity} object
+     */
+    public void onVoiceActivity(JsonObject voiceActivity) {
+    }
+
+    /**
+     * Called before the server closes the connection; reconnect with a session resumption handle.
+     *
+     * @param timeLeft remaining time as a protobuf Duration string such as {@code "10s"}, or {@code null}
+     */
+    public void onGoAway(@Nullable String timeLeft) {
+    }
+
+    /**
+     * Called with a preliminary input transcription that a later {@link #onInputTranscription(String)} may revise.
+     *
+     * @param transcription the interim text
+     */
+    public void onInterimInputTranscription(String transcription) {
+    }
+
+    /**
+     * Called with thought-summary text (parts marked {@code thought: true}), requested with
+     * {@code thinkingConfig.includeThoughts}. Such parts are not passed to {@link #onGeneratedText(String)}.
+     *
+     * @param text the thought summary
+     */
+    public void onThoughtText(String text) {
     }
 
     public JsonObject onFunctionCall(String name, @Nullable JsonObject args) {

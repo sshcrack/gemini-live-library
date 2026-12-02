@@ -11,6 +11,14 @@ public class RealtimeInput {
     @Nullable
     public String text;
 
+    /** A video frame, for example {@code image/jpeg}. Used for proactive video on Gemini 4 Live. */
+    @Nullable
+    public Blob video;
+
+    /** Signals that the audio stream paused (for example, the microphone was muted) so cached audio is flushed. */
+    @Nullable
+    public Boolean audioStreamEnd;
+
     public static class Blob {
         public String data;
         public String mime_type;

@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.5.0] - 2026-12-02
+
+### Added
+
+- Gemini 4 Live support: `GeminiLiveModels` constants for `gemini-4-live`, `gemini-4-live-translate`, `gemini-3.8-live` and `gemini-3.8-live-extended-thinking` alongside the existing ids.
+- `GenerationConfig.thinkingConfig` (`thinkingLevel` MINIMAL/LOW/MEDIUM/HIGH, `includeThoughts`, `thinkingBudget` for Gemini 2.5), `GenerationConfig.enableAffectiveDialog`, and setup-level `proactivity` (`proactiveAudio`, `proactiveVideo`), `contextWindowCompression` and `historyConfig`.
+- Function declaration `behavior` (BLOCKING/NON_BLOCKING) and function-response `scheduling` (INTERRUPT/WHEN_IDLE/SILENT) via `GeminiLiveClient#getFunctionResponseScheduling`.
+- Mid-session `contextUpdate` client message (`ClientMessages.contextUpdate`, `GeminiLiveClient#sendContextUpdate`).
+- Callbacks for `serverContent.interactionStatus`, `toolCallCancellation`, `voiceActivity`, `goAway`, `interimInputTranscription` and thought-summary parts (`onThoughtText`).
+- `RealtimeInput.video` and `RealtimeInput.audioStreamEnd`; `TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO` turn coverage; `realtimeInputConfig.activityHandling`; `endOfSpeechSensitivity`.
+- `GeminiLiveTranslateClient` constructor that takes a model id. The existing constructors still use `gemini-3.5-live-translate-preview`.
+
+### Fixed
+
+- `automaticActivityDetection.startSensitivity` was sent under a field name the API does not define. It is now sent as `startOfSpeechSensitivity`; the old Java field is deprecated.
+- A server message carrying `sessionResumptionUpdate`, or a `toolCall` without `functionCalls`, no longer drops the rest of that message.
+- Audio parts whose mime type has no `rate=` default to 24 kHz instead of throwing.
+- Thought-summary parts are no longer delivered as generated text.
+
+All new fields are null by default and omitted from the JSON, so setups for older models are unchanged. This release is additive relative to 2.4.1.
+
 ## [2.4.0] - 2026-09-07
 
 ### Added

@@ -12,10 +12,16 @@ public class ClientMessages {
     public RealtimeInput realtime_input;
     @Nullable
     public BidiGenerateContentToolResponse tool_response;
+    @Nullable
+    public BidiGenerateContentContextUpdate contextUpdate;
 
+    @SuppressWarnings("deprecation")
     public static String setup(BidiGenerateContentSetup set) {
         var gson = new Gson();
         var e = new ClientMessages();
+        var detection = set.realtimeInputConfig == null ? null : set.realtimeInputConfig.automaticActivityDetection;
+        if (detection != null && detection.startOfSpeechSensitivity == null)
+            detection.startOfSpeechSensitivity = detection.startSensitivity;
         e.setup = set;
 
         return gson.toJson(e);
@@ -33,6 +39,20 @@ public class ClientMessages {
         var gson = new Gson();
         var e = new ClientMessages();
         e.tool_response = response;
+
+        return gson.toJson(e);
+    }
+
+    /**
+     * Serializes a mid-session context update (Gemini 4 Live only).
+     *
+     * @param update the system instruction and/or tools to replace
+     * @return the JSON message
+     */
+    public static String contextUpdate(BidiGenerateContentContextUpdate update) {
+        var gson = new Gson();
+        var e = new ClientMessages();
+        e.contextUpdate = update;
 
         return gson.toJson(e);
     }
