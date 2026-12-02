@@ -21,6 +21,51 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** Opt-in: one real session, one short response, no retries or parallel connections. */
 class GeminiLiveIntegrationTest {
+    /** Opt-in: setup acknowledgement from a translate model (default gemini-4-live-translate). One session. */
+    @Test
+    void realTranslateProviderCompletesSetup() throws Exception {
+        String model = System.getenv("GEMINI_LIVE_TEST_TRANSLATE_MODEL");
+        assumeTrue(model != null && !model.isBlank(), "Set GEMINI_LIVE_TEST_TRANSLATE_MODEL to enable translate live testing");
+        String key = readKey();
+        assertTrue(key != null && !key.isBlank(), "Configured key is empty");
+        CountDownLatch setup = new CountDownLatch(1);
+        AtomicReference<String> failure = new AtomicReference<>("");
+        var client = new GeminiLiveTranslateClient(key, model, "de", true, null) {
+            @Override public void onSetupComplete() { setup.countDown(); }
+            @Override public void addPromptAudio(short[] audio) { }
+            @Override public void onError(Exception error) { failure.set(error.getClass().getSimpleName()); setup.countDown(); }
+            @Override public void onClose(int code, String reason, boolean remote) {
+                failure.compareAndSet("", "provider closed with code " + code);
+                setup.countDown();
+                super.onClose(code, reason, remote);
+            }
+        };
+        client.setDaemon(true);
+        try {
+            client.connect();
+            assertTrue(setup.await(20, TimeUnit.SECONDS) && client.isSetupComplete(),
+                    () -> "Translate setup failed: " + failure.get());
+            System.out.println("GEMINI_LIVE_TEST_SUCCESS:translateSetup; model=" + client.getModel() + "; sessions=1; retries=0");
+        } finally {
+            if (client.getSocket() != null) client.getSocket().close();
+            client.closeConnection(1000, "integration test finished");
+            client.close();
+        }
+    }
+
+    private static String readKey() throws Exception {
+        String configPath = System.getenv("GEMINI_LIVE_TEST_CONFIG");
+        String keyPath = System.getenv("GEMINI_LIVE_TEST_KEY_FILE");
+        String key = System.getenv("GEMINI_API_KEY");
+        if (keyPath != null) key = Files.readString(Path.of(keyPath)).strip();
+        if (configPath != null) {
+            try (var reader = Files.newBufferedReader(Path.of(configPath))) {
+                key = JsonParser.parseReader(reader).getAsJsonObject().get("geminiApiKey").getAsString();
+            }
+        }
+        return key;
+    }
+
     @Test
     void realProviderCompletesSetupAndOneAudioTurn() throws Exception {
         String configPath = System.getenv("GEMINI_LIVE_TEST_CONFIG");
