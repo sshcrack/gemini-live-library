@@ -2,6 +2,7 @@ package me.sshcrack.gemini_live_lib;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentClientContent;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentContextUpdate;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentSetup;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentSetup.GenerationConfig.ThinkingConfig;
@@ -160,6 +161,35 @@ class GeminiLive4ProtocolTest {
     }
 
     @Test
+    void clientContentImageTurnUsesTheVerifiedWireShape() {
+        var message = BidiGenerateContentClientContent.userTurn(
+                BidiGenerateContentClientContent.Part.inlineData("image/jpeg", new byte[]{1, 2}),
+                BidiGenerateContentClientContent.Part.text("What is this?"));
+        var json = JsonParser.parseString(ClientMessages.clientContent(message)).getAsJsonObject();
+        assertEquals(1, json.size());
+        var body = json.getAsJsonObject("clientContent");
+        assertTrue(body.get("turnComplete").getAsBoolean());
+        var turn = body.getAsJsonArray("turns").get(0).getAsJsonObject();
+        assertEquals("user", turn.get("role").getAsString());
+        var image = turn.getAsJsonArray("parts").get(0).getAsJsonObject();
+        assertEquals("image/jpeg", image.getAsJsonObject("inlineData").get("mimeType").getAsString());
+        assertEquals("AQI=", image.getAsJsonObject("inlineData").get("data").getAsString());
+        assertFalse(image.has("text"));
+        assertEquals("What is this?", turn.getAsJsonArray("parts").get(1).getAsJsonObject().get("text").getAsString());
+    }
+
+    @Test
+    void contentSentFromToolResponseHookFollowsTheToolResponse() {
+        var client = readyClient();
+        client.imageAfterTool = true;
+        client.onMessage("{\"toolCall\":{\"functionCalls\":[{\"id\":\"c1\",\"name\":\"look\"}]}}");
+        assertEquals(2, client.sent.size());
+        assertTrue(client.sent.get(0).contains("\"tool_response\""));
+        assertTrue(client.sent.get(1).contains("\"clientContent\""));
+        assertEquals(List.of("toolSent:look:ok"), client.events);
+    }
+
+    @Test
     void sampleRateFallsBackTo24kHz() {
         assertEquals(24_000, GeminiLiveClient.parseSampleRate("audio/pcm"));
         assertEquals(16_000, GeminiLiveClient.parseSampleRate("audio/pcm;rate=16000"));
@@ -186,6 +216,7 @@ class GeminiLive4ProtocolTest {
         final List<String> events = new ArrayList<>();
         final List<String> sent = new ArrayList<>();
         BidiGenerateContentToolResponse.Scheduling scheduling;
+        boolean imageAfterTool;
 
         RecordingClient() { super("unused-offline-test-key"); }
         @Override public BidiGenerateContentSetup getSetup() { return new BidiGenerateContentSetup("models/test"); }
@@ -207,6 +238,11 @@ class GeminiLive4ProtocolTest {
             var out = new JsonObject();
             out.addProperty("result", "ok");
             return out;
+        }
+        @Override public void onToolResponseSent(String name, JsonObject output) {
+            events.add("toolSent:" + name + ":" + output.get("result").getAsString());
+            if (imageAfterTool) sendClientContent(BidiGenerateContentClientContent.userTurn(
+                    BidiGenerateContentClientContent.Part.inlineData("image/png", new byte[]{0})));
         }
         @Override public BidiGenerateContentToolResponse.Scheduling getFunctionResponseScheduling(String name, JsonObject output) {
             return scheduling;

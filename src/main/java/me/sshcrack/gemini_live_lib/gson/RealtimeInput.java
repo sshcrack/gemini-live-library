@@ -11,7 +11,11 @@ public class RealtimeInput {
     @Nullable
     public String text;
 
-    /** A video frame, for example {@code image/jpeg}. Used for proactive video on Gemini 4 Live. */
+    /**
+     * A video frame, for example {@code image/jpeg}. Used for proactive video on Gemini 4 Live. Frames are ingested
+     * asynchronously: a question sent right after a single frame may not see it yet. To show the model one
+     * still image, send a {@link BidiGenerateContentClientContent} turn instead.
+     */
     @Nullable
     public Blob video;
 

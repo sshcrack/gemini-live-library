@@ -7,6 +7,8 @@
 - Gemini 4 Live support: `GeminiLiveModels` constants for `gemini-4-live`, `gemini-4-live-translate`, `gemini-3.8-live` and `gemini-3.8-live-extended-thinking` alongside the existing ids.
 - `GenerationConfig.thinkingConfig` (`thinkingLevel` MINIMAL/LOW/MEDIUM/HIGH, `includeThoughts`, `thinkingBudget` for Gemini 2.5), `GenerationConfig.enableAffectiveDialog`, and setup-level `proactivity` (`proactiveAudio`, `proactiveVideo`), `contextWindowCompression` and `historyConfig`.
 - Function declaration `behavior` (BLOCKING/NON_BLOCKING) and function-response `scheduling` (INTERRUPT/WHEN_IDLE/SILENT) via `GeminiLiveClient#getFunctionResponseScheduling`.
+- `clientContent` client message (`BidiGenerateContentClientContent`, `ClientMessages.clientContent`, `GeminiLiveClient#sendClientContent`) for turns with text or `inlineData` parts, such as images.
+- `GeminiLiveClient#onToolResponseSent`, called right after a tool response is sent, so follow-up content such as an image can be sent after the result.
 - Mid-session `contextUpdate` client message (`ClientMessages.contextUpdate`, `GeminiLiveClient#sendContextUpdate`).
 - Callbacks for `serverContent.interactionStatus`, `toolCallCancellation`, `voiceActivity`, `goAway`, `interimInputTranscription` and thought-summary parts (`onThoughtText`).
 - `RealtimeInput.video` and `RealtimeInput.audioStreamEnd`; `TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO` turn coverage; `realtimeInputConfig.activityHandling`; `endOfSpeechSensitivity`.

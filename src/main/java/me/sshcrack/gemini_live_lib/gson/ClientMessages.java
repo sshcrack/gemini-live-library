@@ -14,6 +14,8 @@ public class ClientMessages {
     public BidiGenerateContentToolResponse tool_response;
     @Nullable
     public BidiGenerateContentContextUpdate contextUpdate;
+    @Nullable
+    public BidiGenerateContentClientContent clientContent;
 
     @SuppressWarnings("deprecation")
     public static String setup(BidiGenerateContentSetup set) {
@@ -53,6 +55,20 @@ public class ClientMessages {
         var gson = new Gson();
         var e = new ClientMessages();
         e.contextUpdate = update;
+
+        return gson.toJson(e);
+    }
+
+    /**
+     * Serializes a {@code clientContent} message, for example a user turn carrying an image.
+     *
+     * @param content the turns to append
+     * @return the JSON message
+     */
+    public static String clientContent(BidiGenerateContentClientContent content) {
+        var gson = new Gson();
+        var e = new ClientMessages();
+        e.clientContent = content;
 
         return gson.toJson(e);
     }

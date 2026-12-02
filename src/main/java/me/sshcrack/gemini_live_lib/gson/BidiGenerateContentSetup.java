@@ -113,6 +113,11 @@ public class BidiGenerateContentSetup {
             }
 
             public static class PrebuiltVoiceConfig {
+                /**
+                 * Voice name such as {@code Kore}. Gemini 4 Live also accepts the ids of its 2,000+ preset voices
+                 * (for example {@code de-de-advisor-1}, listed by {@code GET /v1beta/voices?type=prebuilt}); the
+                 * TTS models do not.
+                 */
                 @Nullable
                 public String voice_name;
             }

@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentClientContent;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentContextUpdate;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentSetup;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentToolResponse;
@@ -231,6 +232,7 @@ public abstract class GeminiLiveClient extends WebSocketClient {
             ));
 
             send(ClientMessages.response(res));
+            onToolResponseSent(name, output);
         }
     }
 
@@ -338,6 +340,27 @@ public abstract class GeminiLiveClient extends WebSocketClient {
     @Nullable
     public BidiGenerateContentToolResponse.Scheduling getFunctionResponseScheduling(String name, JsonObject output) {
         return null;
+    }
+
+    /**
+     * Called on the receiving thread right after the tool response for a function call was sent. Content that must
+     * follow the result, such as an image for the model to look at, can be sent from here with
+     * {@link #sendClientContent(BidiGenerateContentClientContent)}.
+     *
+     * @param name   the called function
+     * @param output the response object that was sent (including any {@code scheduling})
+     */
+    public void onToolResponseSent(String name, JsonObject output) {
+    }
+
+    /**
+     * Sends a {@code clientContent} message, for example
+     * {@code sendClientContent(BidiGenerateContentClientContent.userTurn(Part.inlineData("image/jpeg", jpeg)))}.
+     *
+     * @param content the turns to append
+     */
+    public void sendClientContent(BidiGenerateContentClientContent content) {
+        send(ClientMessages.clientContent(content));
     }
 
     /**
