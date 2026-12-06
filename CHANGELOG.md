@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.6.0] - 2026-12-06
+
+### Added
+
+- Ephemeral tokens: `EphemeralTokens.create(apiKey, EphemeralTokenOptions)` mints a token through `POST /v1beta/auth_tokens` (key sent as `x-goog-api-key`). Options cover `uses`, `expireTime`/`expireAfter`, `newSessionExpireTime`/`newSessionExpireAfter`, a locked `bidiGenerateContentSetup` (`lockSetup`) and `fieldMask`. Returns an `EphemeralToken` with the token and its expiry times.
+- `GeminiCredential` (`apiKey(...)` / `ephemeralToken(...)`) and new `GeminiLiveClient(GeminiCredential)` and `GeminiLiveTranslateClient(GeminiCredential, ...)` constructors. Ephemeral tokens connect to `BidiGenerateContentConstrained` with `Authorization: Token <token>`.
+- `SecretRedactor` for scrubbing API keys and tokens from text.
+
+### Changed
+
+- The Live WebSocket, `GeminiFlash` and `GeminiTTS` send the API key in the `x-goog-api-key` header instead of a `?key=` query parameter, so it no longer appears in URLs, `getURI()` or exception messages.
+- WebSocket trace logging of handshake bytes redacts API keys and tokens.
+
+The existing `String apiKey` constructors and method signatures are unchanged; this release is additive relative to 2.5.0.
+
 ## [2.5.0] - 2026-12-02
 
 ### Added

@@ -85,6 +85,9 @@ class GeminiLiveWebSocketTest {
             try {
                 client.connect();
                 assertTrue(client.closed.await(2, TimeUnit.SECONDS));
+                // onClose runs before the engine marks itself CLOSED; give that store a moment.
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+                while (client.isOpen() && System.nanoTime() < deadline) Thread.onSpinWait();
                 assertFalse(client.isOpen());
                 assertTrue(client.error.get() instanceof IllegalStateException);
             } finally { client.closeBlocking(); }

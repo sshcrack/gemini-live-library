@@ -57,8 +57,9 @@ public class GeminiFlash {
         public GenerationConfig generationConfig;
     }
 
-    private static String getUrl(String model, String apiKey) {
-        return String.format("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s", model, apiKey);
+    /** The API key is sent in the {@code x-goog-api-key} header so it never appears in a URL. */
+    static String getUrl(String model) {
+        return String.format("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", model);
     }
 
     public static String sendSimpleFlashRequest(String model, String apiKey, String systemPrompt, String prompt) throws IOException, InterruptedException, UnexpectedResponseException {
@@ -122,7 +123,8 @@ public class GeminiFlash {
         String jsonBody = serializeGenerateContentRequest(generateContentRequest);
 
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(getUrl(model, apiKey)))
+                .uri(URI.create(getUrl(model)))
+                .header("x-goog-api-key", apiKey)
                 .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
                 .header("Content-Type", "application/json")
                 .build();

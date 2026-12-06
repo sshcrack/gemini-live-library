@@ -25,6 +25,8 @@
 
 package me.sshcrack.gemini_live_lib.websocket;
 
+import me.sshcrack.gemini_live_lib.auth.SecretRedactor;
+
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
@@ -222,7 +224,7 @@ public class WebSocketImpl implements WebSocket {
     if (log.isTraceEnabled()) {
       log.trace("process({}): ({})", socketBuffer.remaining(),
               (socketBuffer.remaining() > 1000 ? "too big to display"
-                      : new String(socketBuffer.array(), socketBuffer.position(), socketBuffer.remaining())));
+                      : SecretRedactor.redact(new String(socketBuffer.array(), socketBuffer.position(), socketBuffer.remaining()))));
     }
     if (readyState != ReadyState.NOT_YET_CONNECTED) {
       if (readyState == ReadyState.OPEN) {
@@ -734,8 +736,11 @@ public class WebSocketImpl implements WebSocket {
   }
 
   private void write(ByteBuffer buf) {
-    log.trace("write({}): {}", buf.remaining(),
-        buf.remaining() > 1000 ? "too big to display" : new String(buf.array()));
+    if (log.isTraceEnabled()) {
+      // The client handshake carries the API key or ephemeral token header.
+      log.trace("write({}): {}", buf.remaining(),
+          buf.remaining() > 1000 ? "too big to display" : SecretRedactor.redact(new String(buf.array())));
+    }
 
     outQueue.add(buf);
     wsl.onWriteDemand(this);

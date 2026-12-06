@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import me.sshcrack.gemini_live_lib.auth.GeminiCredential;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentClientContent;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentContextUpdate;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentSetup;
@@ -33,19 +34,53 @@ public abstract class GeminiLiveClient extends WebSocketClient {
     private Timer startupTimer;
     private boolean startupCancelled;
 
-    private static String getUrl(String apiKey) {
-        return "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + apiKey;
+    static final String LIVE_BASE_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.";
+    static final String LIVE_API_VERSION = "v1beta";
+
+    private final GeminiCredential credential;
+
+    /**
+     * Live endpoint for a credential: {@code BidiGenerateContent} for API keys, {@code BidiGenerateContentConstrained}
+     * for ephemeral tokens. The secret is never part of the URI; see {@link #liveHeaders(GeminiCredential)}.
+     */
+    static URI liveUri(GeminiCredential credential) {
+        Objects.requireNonNull(credential, "credential");
+        String method = credential.isEphemeralToken() ? "BidiGenerateContentConstrained" : "BidiGenerateContent";
+        return URI.create(LIVE_BASE_URL + LIVE_API_VERSION + ".GenerativeService." + method);
     }
 
+    /** Handshake headers carrying the secret: {@code x-goog-api-key} or {@code Authorization: Token ...}. */
+    static Map<String, String> liveHeaders(GeminiCredential credential) {
+        Objects.requireNonNull(credential, "credential");
+        return credential.isEphemeralToken()
+                ? Map.of("Authorization", "Token " + credential.getSecret())
+                : Map.of("x-goog-api-key", credential.getSecret());
+    }
+
+    /** Connects with a Gemini API key. Same as {@code GeminiLiveClient(GeminiCredential.apiKey(apiKey))}. */
     public GeminiLiveClient(String apiKey) {
         this(apiKey, 15_000);
     }
 
+    /**
+     * Connects with an API key or an ephemeral token minted by
+     * {@link me.sshcrack.gemini_live_lib.auth.EphemeralTokens#create}.
+     */
+    public GeminiLiveClient(GeminiCredential credential) {
+        this(credential, 15_000);
+    }
+
     /** Deadline covers TCP, TLS, WebSocket upgrade and the Gemini setup acknowledgement. */
     protected GeminiLiveClient(String apiKey, int startupTimeoutMillis) {
-        super(URI.create(getUrl(apiKey)), new Draft_6455(), null, startupTimeoutMillis);
+        this(GeminiCredential.apiKey(apiKey), startupTimeoutMillis);
+    }
+
+    /** Deadline covers TCP, TLS, WebSocket upgrade and the Gemini setup acknowledgement. */
+    protected GeminiLiveClient(GeminiCredential credential, int startupTimeoutMillis) {
+        super(liveUri(credential), new Draft_6455(), liveHeaders(credential), startupTimeoutMillis);
         if (startupTimeoutMillis <= 0) throw new IllegalArgumentException("startup timeout must be positive");
         this.startupTimeoutMillis = startupTimeoutMillis;
+        this.credential = credential;
 
         this.batchTimeout = 100;
         this.maxBatchSize = 5;
@@ -90,6 +125,11 @@ public abstract class GeminiLiveClient extends WebSocketClient {
         }
     }
 
+
+    /** @return the credential this client authenticates with */
+    public GeminiCredential getCredential() {
+        return credential;
+    }
 
     public boolean isSetupComplete() {
         return setupComplete;

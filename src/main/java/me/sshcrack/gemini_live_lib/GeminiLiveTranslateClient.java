@@ -1,5 +1,6 @@
 package me.sshcrack.gemini_live_lib;
 
+import me.sshcrack.gemini_live_lib.auth.GeminiCredential;
 import me.sshcrack.gemini_live_lib.gson.BidiGenerateContentSetup;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,7 +36,30 @@ public abstract class GeminiLiveTranslateClient extends GeminiLiveClient {
      * @param sourceLanguageCode optional source language code, or {@code null} to auto-detect
      */
     public GeminiLiveTranslateClient(String apiKey, String model, String targetLanguageCode, boolean echoTargetLanguage, @Nullable String sourceLanguageCode) {
-        super(apiKey);
+        this(GeminiCredential.apiKey(apiKey), model, targetLanguageCode, echoTargetLanguage, sourceLanguageCode);
+    }
+
+    /**
+     * Creates a translate client for {@link #DEFAULT_MODEL} that authenticates with an API key or an ephemeral token.
+     *
+     * @param credential         {@link GeminiCredential#apiKey(String)} or {@link GeminiCredential#ephemeralToken(String)}
+     * @param targetLanguageCode BCP-47 target language code
+     */
+    public GeminiLiveTranslateClient(GeminiCredential credential, String targetLanguageCode) {
+        this(credential, DEFAULT_MODEL, targetLanguageCode, true, null);
+    }
+
+    /**
+     * Creates a translate client that authenticates with an API key or an ephemeral token.
+     *
+     * @param credential         {@link GeminiCredential#apiKey(String)} or {@link GeminiCredential#ephemeralToken(String)}
+     * @param model              model id, with or without the {@code models/} prefix
+     * @param targetLanguageCode BCP-47 target language code
+     * @param echoTargetLanguage whether speech already in the target language is repeated
+     * @param sourceLanguageCode optional source language code, or {@code null} to auto-detect
+     */
+    public GeminiLiveTranslateClient(GeminiCredential credential, String model, String targetLanguageCode, boolean echoTargetLanguage, @Nullable String sourceLanguageCode) {
+        super(credential);
         this.model = GeminiLiveModels.resourceName(model);
         this.targetLanguageCode = targetLanguageCode;
         this.echoTargetLanguage = echoTargetLanguage;

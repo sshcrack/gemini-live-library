@@ -97,8 +97,9 @@ public class GeminiTTS {
         }
     }
 
-    private static String getUrl(String model, String apiKey) {
-        return String.format("https://generativelanguage.googleapis.com/v1beta/models/%s:streamGenerateContent?key=%s", model, apiKey);
+    /** The API key is sent in the {@code x-goog-api-key} header so it never appears in a URL. */
+    static String getUrl(String model) {
+        return String.format("https://generativelanguage.googleapis.com/v1beta/models/%s:streamGenerateContent", model);
     }
 
     public record AudioChunk(byte[] audioBytes, int sampleRate) {
@@ -123,7 +124,8 @@ public class GeminiTTS {
         String payloadStr = gson.toJson(payload, RequestPayload.class);
 
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(getUrl(model, apiKey)))
+                .uri(URI.create(getUrl(model)))
+                .header("x-goog-api-key", apiKey)
                 .POST(HttpRequest.BodyPublishers.ofString(payloadStr))
                 .header("Content-Type", "application/json")
                 .build();
