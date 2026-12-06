@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GeminiLiveCredentialTest {
-    private static final String FAKE_KEY = "AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123";
+    private static final String FAKE_KEY = "test-api-key-not-real";
     private static final String FAKE_TOKEN = "auth_tokens/abc123DEF456ghi789";
 
     @Test
