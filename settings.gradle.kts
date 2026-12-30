@@ -22,6 +22,7 @@ stonecutter {
 		fun match(version: String, vararg loaders: String) =
 			loaders.forEach { version("$version-$it", version).buildscript = getBuildscript(it, version) }
 
+		match("26.3", "neoforge")
 		match("1.21.1", "neoforge")
 		match("1.20.1", "forge")
 

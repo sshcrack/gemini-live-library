@@ -33,3 +33,7 @@ deps.forge = "47.2.0"
 deps.minecraft = "1.21.1"
 deps.parchment = "1.21.1:2024.11.17"
 deps.neoforge = "21.1.213"
+
+[neoforge."26.3"]
+deps.minecraft = "26.3"
+deps.neoforge = "26.3.0.89"

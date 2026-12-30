@@ -9,7 +9,7 @@ repositories {
 }
 
 dependencies {
-    // <version>-<minecraft>-<loader>: 1.21.1-neoforge or 1.20.1-forge
+    // <version>-<minecraft>-<loader>: 26.3-neoforge, 1.21.1-neoforge or 1.20.1-forge
     implementation("me.sshcrack:gemini_live_lib:2.6.0-1.21.1-neoforge")
 }
 ```

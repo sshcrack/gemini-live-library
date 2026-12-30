@@ -52,7 +52,7 @@ jobs:
         run: ./gradlew buildAndCollect --no-daemon --max-workers=1
 
       - name: Verify both WebSocket and protocol test suites
-        run: ./gradlew :1.21.1-neoforge:test :1.20.1-forge:test --no-daemon --max-workers=1
+        run: ./gradlew :26.3-neoforge:test :1.21.1-neoforge:test :1.20.1-forge:test --no-daemon --max-workers=1
 
       - name: Upload test reports
         if: always()
